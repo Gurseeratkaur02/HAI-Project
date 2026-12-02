@@ -1,0 +1,635 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Humidity Fault Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an operator's review console
+   IDEA a building-operations alarm desk: the day's alarms on a timeline, one event open, a label slip
+   PICTURE the 9-day alarm timeline (rooms as lanes) and the open event's humidity trace
+   COLOUR white ground, always light, ink, teal for data, amber for alarms
+   TYPE Newsreader display + Public Sans text (kept from the prototype)
+   LAYOUT timeline band across the top; queue | event | label below; stacks on phones */
+:root{color-scheme:light;--bg:light-dark(#FFFFFF,#121A1F);--panel:light-dark(#F7F9F8,#1A242A);--ink:light-dark(#17252F,#E4ECEA);--muted:light-dark(#566870,#93A4A8);--line:light-dark(#CDD7D5,#2C3A40);--teal:light-dark(#0E7383,#46B3C2);--amber:light-dark(#B8701A,#E0A04A);--amberSoft:light-dark(rgba(184,112,26,.14),rgba(224,160,74,.16));--blue:light-dark(#3663A0,#7FA6DB);--good:light-dark(#2F7D4F,#62B585);--chip:light-dark(#E1E8E6,#243037)}
+:root[data-theme]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1360px;margin:0 auto;padding-block:18px 40px;padding-left:max(2.5vw,16px,env(safe-area-inset-left,0px));padding-right:max(2.5vw,16px,env(safe-area-inset-right,0px))}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h1{font-family:Newsreader,Georgia,serif;font-weight:600;font-size:clamp(28px,3.4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0}
+.sub{color:var(--muted);margin:6px 0 0;max-width:70ch}
+.who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.who input{width:12em;border:1px solid var(--line);border-radius:5px;padding:6px 8px;background:var(--panel);font-size:16px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:4px 11px;font-size:13px;color:var(--muted)}
+.pill b{color:var(--ink)}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.pane h2{font-size:15px;font-weight:700;margin:0;padding:11px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pane h2 span{font-weight:400;color:var(--muted);font-size:13px}
+.overview{margin:16px 0;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0}
+.tl{padding:12px 14px 8px;border-right:1px solid var(--line)}
+.tlfig{position:relative;height:150px}
+.tlfig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin-top:4px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.nums{display:grid;grid-template-columns:1fr 1fr}
+.num{padding:11px 14px;border-bottom:1px solid var(--line)}
+.num:nth-child(odd){border-right:1px solid var(--line)}
+.num .v{font-family:Newsreader,Georgia,serif;font-size:28px;line-height:1.1;white-space:nowrap}
+.num .k{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:270px minmax(0,1fr) 330px;gap:16px;align-items:start}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px 0}
+.tabs button{border:1px solid var(--line);background:transparent;padding:4px 9px;border-radius:4px;font-size:13px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.queue{list-style:none;margin:0;padding:8px;max-height:640px;overflow-y:auto}
+.queue button{width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:4px;padding:8px 9px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:1px 8px}
+.queue button:hover{background:var(--chip)}
+.queue button[aria-current=true]{border-color:var(--ink);background:var(--bg)}
+.q1{font-weight:600}
+.q2{font-size:13px;color:var(--muted)}
+.q3{grid-row:1/3;grid-column:2;align-self:center;font-size:13px;text-align:right;white-space:nowrap}
+.meter{display:block;width:44px;height:5px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden;margin-left:auto}
+.meter i{display:block;height:100%;background:var(--amber)}
+.done{color:var(--good)}.done.real{color:var(--blue)}
+.empty{color:var(--muted);font-size:14px;padding:10px 6px}
+.review{padding:16px 18px}
+.evh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline}
+.evh h3{font-family:Newsreader,Georgia,serif;font-size:25px;font-weight:600;margin:0;line-height:1.15}
+.evh p{margin:0;color:var(--muted);font-size:14px}
+.ask{margin:12px 0 4px;padding:9px 12px;border-left:3px solid var(--amber);background:var(--amberSoft);font-size:14px}
+.fig{position:relative;height:300px;margin-top:10px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);align-items:center;margin-top:4px}
+.ctl label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.ev2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.ev2 h4{margin:0 0 8px;font-size:14px}
+.vote{display:grid;grid-template-columns:112px 1fr 64px;gap:8px;align-items:center;font-size:13px;margin-bottom:6px}
+.bar{height:8px;background:var(--line);border-radius:4px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--teal)}
+.bar i.hit{background:var(--amber)}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.vote span:last-child{white-space:nowrap;text-align:right}
+.reason{font-size:14px;margin:0 0 7px;padding-left:10px;border-left:3px solid var(--teal)}
+.reason.fact{border-left-color:var(--line)}
+.note{font-size:13px;color:var(--muted);margin-top:6px}
+form.label{padding:14px}
+fieldset{border:0;margin:0 0 15px;padding:0}
+legend{font-weight:700;font-size:14px;margin-bottom:7px;padding:0}
+.verdicts{display:grid;gap:6px}
+.verdicts label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:5px;padding:8px 10px;cursor:pointer}
+.verdicts label:has(input:checked){border-color:var(--ink);background:var(--bg)}
+.verdicts small{display:block;color:var(--muted);font-size:13px}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:20px;padding:4px 11px;font-size:13px;cursor:pointer;position:relative}
+.checks label:has(input:checked){background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.checks input{position:absolute;opacity:0;width:0;height:0}
+.checks label:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px}
+textarea{width:100%;min-height:58px;border:1px solid var(--line);border-radius:5px;padding:8px;background:var(--bg);resize:vertical;font-size:16px}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--panel);padding:8px 15px;border-radius:5px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.toast{font-size:13px;color:var(--good);min-height:20px;margin-top:8px}
+.others{font-size:13px;color:var(--muted);margin:0 0 12px;padding:8px 10px;background:var(--bg);border-radius:5px}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.body{padding:14px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:0;border-bottom:1px solid var(--line)}
+.kv div{padding:10px 14px;border-right:1px solid var(--line)}
+.kv .v{font-family:Newsreader,Georgia,serif;font-size:24px;line-height:1.1;white-space:nowrap}
+.kv .k{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto;max-height:260px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+p.small{font-size:13px;color:var(--muted);margin:8px 0 0}
+#loading{padding:40px 0;color:var(--muted)}
+@media(max-width:1120px){.grid{grid-template-columns:250px minmax(0,1fr)}.grid>.labelpane{grid-column:1/-1}}
+@media(max-width:820px){.overview{grid-template-columns:1fr}.tl{border-right:0;border-bottom:1px solid var(--line)}.lower{grid-template-columns:1fr}}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.ev2{grid-template-columns:1fr}.queue{max-height:300px}.fig{height:240px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Humidity fault review console</h1>
+      <p class="sub" id="sub">Real detector alarms from the OpenCyberCity testbed. The models say something unusual happened; you say what it was.</p>
+    </div>
+    <div class="who" id="who"><span class="pill">Connecting…</span></div>
+  </header>
+
+  <p id="loading">Loading detector events…</p>
+
+  <div id="app" hidden>
+    <section class="pane overview" aria-label="Overview">
+      <div class="tl">
+        <strong style="font-size:14px">Alarm events over the test period, by room</strong>
+        <div class="tlfig" id="tl"></div>
+        <div class="legend"><span><i class="sw" style="background:var(--amber)"></i>Needs a person</span><span><i class="sw" style="background:var(--muted)"></i>Handled automatically</span><span><i class="sw" style="background:var(--teal)"></i>You labeled it</span><span>Click an event to open it</span></div>
+      </div>
+      <div class="nums" id="nums"></div>
+    </section>
+
+    <div class="grid">
+      <aside class="pane" aria-label="Queue">
+        <h2>Queue <span id="qcount"></span></h2>
+        <div class="tabs" role="group" aria-label="Queue view">
+          <button type="button" data-tab="review" aria-pressed="true">To review</button>
+          <button type="button" data-tab="second" aria-pressed="false">Second review</button>
+          <button type="button" data-tab="auto" aria-pressed="false">Automatic</button>
+          <button type="button" data-tab="all" aria-pressed="false">All</button>
+        </div>
+        <ul class="queue" id="queue"></ul>
+      </aside>
+
+      <main class="pane review" id="review" aria-live="polite"></main>
+
+      <aside class="pane labelpane" aria-label="Your label">
+        <h2>Your label <span id="lstate"></span></h2>
+        <form class="label" id="form">
+          <div id="otherLabels"></div>
+          <fieldset>
+            <legend>What happened?</legend>
+            <div class="verdicts">
+              <label><input type="radio" name="verdict" value="fault"><span>Sensor fault<small>The reading is wrong; the room was not like this.</small></span></label>
+              <label><input type="radio" name="verdict" value="real"><span>Real humidity change<small>The sensor was right; something happened in the room.</small></span></label>
+              <label><input type="radio" name="verdict" value="unsure"><span>Can't tell<small>Send it to a second reviewer.</small></span></label>
+            </div>
+          </fieldset>
+          <fieldset id="fs-pattern" hidden><legend>What did the fault look like?</legend><div class="checks" data-g="pattern"></div></fieldset>
+          <fieldset id="fs-cause" hidden><legend>Likely cause</legend><div class="checks" data-g="cause"></div></fieldset>
+          <fieldset id="fs-event" hidden><legend>What caused the change?</legend><div class="checks" data-g="event"></div></fieldset>
+          <fieldset><legend>How sure are you?</legend><div class="checks" data-g="conf"></div></fieldset>
+          <fieldset><legend><label for="note">Notes for the maintenance team</label></legend><textarea id="note" placeholder="Example: gateway in the hallway rebooted at 14:10"></textarea></fieldset>
+          <div class="actions"><button class="btn" type="submit" id="save" disabled>Save label</button><button class="btn ghost" type="button" id="skip">Next event</button></div>
+          <div class="toast" id="toast" role="status"></div>
+        </form>
+      </aside>
+    </div>
+
+    <div class="lower">
+      <section class="pane" aria-label="Label quality">
+        <h2>Label quality <span>Step 5</span></h2>
+        <div class="kv" id="q-kv"></div>
+        <div class="body"><div class="scroll" id="q-table"></div><p class="small" id="q-note"></p></div>
+      </section>
+      <section class="pane" aria-label="Results">
+        <h2>What people added <span>Step 7</span></h2>
+        <div class="kv" id="r-kv"></div>
+        <div class="body">
+          <p style="margin:0 0 10px;font-size:14px" id="r-text"></p>
+          <div class="actions">
+            <button class="btn" type="button" id="exportCsv">Export labels (CSV)</button>
+            <button class="btn ghost" type="button" id="exportJson">Export (JSON)</button>
+            <label class="btn ghost" id="importWrap" hidden>Import labels<input type="file" id="importFile" accept=".json" hidden></label>
+          </div>
+          <p class="small" id="r-note"></p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const ROOMS = ["Bathroom","Bedroom","Hallway","Kitchen"];
+const CUTOFF = 0.5;              // events below this uncertainty are handled without a person
+const CHECK_EVERY = 8;           // one known-answer check per this many review items
+const PATTERNS = ["Spike","Stuck at one value","Noise burst","Data missing","Slow drift","Other"];
+const CAUSES = ["Power loss","Network or gateway outage","Sensor hardware","Calibration drift","Maintenance work","Sensor blocked or moved","Unknown"];
+const REAL = ["Shower or bath","Cooking","Window or door open","HVAC or dehumidifier change","People in the room","Weather","Other"];
+const CONF = ["Sure","Fairly sure","Guessing"];
+const WEIGHT = {"Sure":1,"Fairly sure":0.6,"Guessing":0.3};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtT = iso => new Date(iso).toLocaleString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+const fmtH = iso => new Date(iso).toLocaleTimeString("en-US",{timeZone:"UTC",hour:"2-digit",minute:"2-digit",hour12:false});
+const dur = e => { const m = Math.max(1, Math.round((new Date(e.end) - new Date(e.start)) / 60000)); return m < 90 ? m + " min" : (m/60).toFixed(1) + " h"; };
+
+let META, EVENTS = [], BY = {}, REVIEW = [], AUTO = [];
+let tab = "review", current = null, openedAt = Date.now(), showOthers = true, showScores = false;
+
+// ---------- label store: shared (claude.ai) or this browser ----------
+const store = { mode:"local", me:null, meName:"", all:{}, names:{}, db:null, user:null, writing:Promise.resolve() };
+function myLabels(){ return (store.all[store.me] || {}).labels || {}; }
+
+function loadLocal(){
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem("hfr-review-v2")) || {}; } catch(e) {}
+  store.all = d.reviewers || {};
+  let name = "";
+  try { name = localStorage.getItem("hfr-review-name") || ""; } catch(e) {}
+  setLocalName(name || "Reviewer 1", false);
+}
+function persistLocal(){ try { localStorage.setItem("hfr-review-v2", JSON.stringify({reviewers:store.all})); } catch(e) {} }
+function setLocalName(name, rerender = true){
+  name = name.trim() || "Reviewer 1";
+  store.me = "local:" + name; store.meName = name; store.names[store.me] = name;
+  Object.entries(store.all).forEach(([id, r]) => { if (r.name) store.names[id] = r.name; });
+  if (!store.all[store.me]) store.all[store.me] = {name, labels:{}};
+  try { localStorage.setItem("hfr-review-name", name); } catch(e) {}
+  if (rerender) renderAll();
+}
+
+async function connectShared(){
+  if (!window.claude?.use) return false;
+  const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+  if (!db || !user) return false;
+  const id = await user.id();
+  if (!id) return false;
+  Object.assign(store, {mode:"shared", db, user, me:id, all:{}});
+  const me = await user.me(); store.meName = me.name || "you";
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { setWho("Shared labels can't be reached yet"); resolve(true); }, 10000);
+    db.collection("labels").onSnapshot(async snap => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      const all = {};
+      snap.docs.forEach(d => { if (d.exists) all[d.id] = d.data(); });
+      if (!all[store.me] && store.all[store.me]) all[store.me] = store.all[store.me];
+      store.all = all;
+      const ps = await user.profiles(Object.keys(all));
+      Object.keys(all).forEach(k => store.names[k] = (ps[k] && ps[k].name) || (k === store.me ? "You" : "Reviewer " + k.slice(-4)));
+      store.names[store.me] = store.meName ? store.meName + " (you)" : "You";
+      renderAll(); resolve(true);
+    }, () => { clearTimeout(timer); setWho("Shared labels unavailable; using this browser"); store.mode = "local"; loadLocal(); renderAll(); resolve(true); });
+  });
+}
+
+async function saveLabel(eid, label){
+  const mine = {...myLabels(), [eid]: label};
+  store.all[store.me] = {...(store.all[store.me] || {}), name: store.meName, labels: mine, updatedAt: new Date().toISOString()};
+  if (store.mode === "shared") {
+    const body = JSON.parse(JSON.stringify(store.all[store.me]));
+    store.writing = store.writing.then(() => store.db.doc("labels/" + store.me).set(body)).catch(e => { $("#toast").textContent = "Could not save to the shared store (" + (e && e.code || "error") + ")."; });
+    await store.writing;
+  } else persistLocal();
+}
+
+function setWho(extra){
+  const w = $("#who");
+  if (store.mode === "shared") {
+    w.innerHTML = `<span class="pill">Reviewing as <b></b></span><span class="pill">Labels shared with everyone on this page</span>` + (extra ? `<span class="pill"></span>` : "");
+    w.querySelector("b").textContent = store.meName || "you";
+    if (extra) w.lastElementChild.textContent = extra;
+  } else {
+    w.innerHTML = `<label for="rname">Reviewer</label><input id="rname" autocomplete="name"><span class="pill">Labels kept in this browser; export to share</span>`;
+    $("#rname").value = store.meName;
+    $("#rname").addEventListener("change", e => setLocalName(e.target.value));
+  }
+}
+
+// ---------- derived label views ----------
+function labelsFor(eid){
+  return Object.entries(store.all).map(([rid, r]) => ({rid, ...(r.labels || {})[eid]})).filter(l => l.verdict);
+}
+function consensus(eid){
+  const ls = labelsFor(eid).filter(l => l.verdict !== "unsure");
+  if (!ls.length) return null;
+  const w = {fault:0, real:0};
+  ls.forEach(l => w[l.verdict] += WEIGHT[l.conf] || 0.3);
+  return w.fault === w.real ? "tied" : (w.fault > w.real ? "fault" : "real");
+}
+function needsSecond(eid){
+  const ls = labelsFor(eid);
+  if (!ls.length || ls.some(l => l.rid === store.me)) return false;
+  const decided = ls.filter(l => l.verdict !== "unsure");
+  return ls.some(l => l.verdict === "unsure" || l.conf === "Guessing") && decided.length < 2;
+}
+function kappa(a, b){
+  const cats = ["fault","real","unsure"], n = a.length;
+  const po = a.filter((x,i) => x === b[i]).length / n;
+  const pe = cats.reduce((s,c) => s + (a.filter(x=>x===c).length/n) * (b.filter(x=>x===c).length/n), 0);
+  return pe === 1 ? 1 : (po - pe) / (1 - pe);
+}
+
+// ---------- timeline picture ----------
+function drawTimeline(){
+  const s = $("#tl"), W = s.clientWidth, H = s.clientHeight;
+  if (!W) return;
+  const L = 78, R = 8, T = 8, B = 22, lane = (H - T - B) / ROOMS.length;
+  const t0 = new Date(META.start), t1 = new Date(META.end);
+  const x = t => L + (new Date(t) - t0) / (t1 - t0) * (W - L - R);
+  let g = "";
+  ROOMS.forEach((r,i) => {
+    const y = T + i * lane;
+    g += `<rect x="${L}" y="${y+2}" width="${W-L-R}" height="${lane-4}" fill="var(--chip)" rx="3"/><text x="${L-8}" y="${y+lane/2+4}" text-anchor="end" font-size="13" fill="var(--muted)">${r}</text>`;
+  });
+  const days = Math.ceil((t1 - t0) / 864e5);
+  const step = W < 520 ? 2 : 1;
+  for (let d = 0; d <= days; d += step) {
+    const t = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), t0.getUTCDate() + d));
+    if (t < t0 || t > t1) continue;
+    const X = x(t);
+    g += `<line x1="${X}" x2="${X}" y1="${T}" y2="${H-B}" stroke="var(--line)"/><text x="${X}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--muted)">${t.toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric"})}</text>`;
+  }
+  EVENTS.forEach(e => {
+    const x0 = x(e.start), w = Math.max(3, x(e.end) - x0);
+    const col = myLabels()[e.id] ? "var(--teal)" : (e.auto && !e.check ? "var(--muted)" : "var(--amber)");
+    e.rooms.forEach(r => {
+      const y = T + ROOMS.indexOf(r) * lane;
+      g += `<rect data-id="${e.id}" x="${x0}" y="${y+5}" width="${w}" height="${lane-10}" rx="1.5" fill="${col}" style="cursor:pointer"${e.id === current ? ' stroke="var(--ink)" stroke-width="2"' : ""}><title>${esc(r + ", " + fmtT(e.start))}</title></rect>`;
+    });
+  });
+  s.innerHTML = `<svg role="img" aria-label="Alarm events across ${days} days in four rooms">${g}</svg>`;
+  s.querySelectorAll("rect[data-id]").forEach(el => el.addEventListener("click", () => select(el.dataset.id)));
+}
+
+// ---------- event chart ----------
+function drawChart(){
+  const s = $("#chart"); if (!s || !current) return;
+  const e = BY[current], W = s.clientWidth, H = s.clientHeight;
+  const L = 40, R = 14, T = 12, B = 26;
+  const ts = e.series.t.map(t => new Date(t)), t0 = ts[0], t1 = ts[ts.length - 1];
+  const x = t => L + (t - t0) / ((t1 - t0) || 1) * (W - L - R);
+  const vals = ROOMS.flatMap(r => e.series[r]).filter(v => v != null);
+  let lo = Math.max(0, Math.floor((Math.min(...vals) - 3) / 10) * 10), hi = Math.min(100, Math.ceil((Math.max(...vals) + 3) / 10) * 10);
+  if (hi - lo < 20) hi = Math.min(100, lo + 20);
+  const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const ys = v => T + (1 - v) * (H - T - B);
+  const path = (arr, f) => { let d = "", pen = false; arr.forEach((v,i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(ts[i]).toFixed(1) + "," + f(v).toFixed(1); pen = true; }); return d; };
+  let g = "";
+  const tick = (hi - lo) / 4;
+  for (let i = 0; i <= 4; i++) { const v = lo + i * tick; g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(v)}</text>`; }
+  const n = W < 520 ? 3 : 5;
+  for (let i = 0; i <= n; i++) { const t = new Date(+t0 + (t1 - t0) * i / n); g += `<text x="${x(t)}" y="${H-7}" text-anchor="${i===0?"start":i===n?"end":"middle"}" font-size="12" fill="var(--muted)">${fmtH(t)}</text>`; }
+  const xs = x(new Date(e.start)), xe = Math.max(xs + 2, x(new Date(e.end)));
+  g += `<rect x="${xs}" y="${T}" width="${xe-xs}" height="${H-T-B}" fill="var(--amberSoft)"/><line x1="${xs}" x2="${xs}" y1="${T}" y2="${H-B}" stroke="var(--amber)" stroke-dasharray="3 3"/>`;
+  if (showOthers) ROOMS.filter(r => r !== e.primary).forEach(r => { g += `<path d="${path(e.series[r], y)}" fill="none" stroke="var(--muted)" stroke-opacity=".55" stroke-width="1.3"/>`; });
+  if (showScores) { const sc = e.series.score; g += `<path d="${path(sc.lgbm, ys)}" fill="none" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="4 3"/>`; }
+  g += `<path d="${path(e.series[e.primary], y)}" fill="none" stroke="var(--teal)" stroke-width="2.4" stroke-linejoin="round"/>`;
+  // label line ends with room names
+  const last = r => { const a = e.series[r]; for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
+  const lv = last(e.primary); if (lv != null) g += `<text x="${W-R-2}" y="${y(lv)-7}" text-anchor="end" font-size="13" font-weight="600" fill="var(--teal)">${e.primary}</text>`;
+  g += `<text x="${Math.min(xs+6, W-R-60)}" y="${T+14}" font-size="12" font-weight="600" fill="var(--amber)">alarm</text>`;
+  s.innerHTML = `<svg role="img" aria-label="Relative humidity in ${e.primary} with the alarm window shaded">${g}</svg>`;
+}
+
+// ---------- queue ----------
+function order(){
+  if (tab === "auto") return AUTO.filter(e => !e.check);
+  if (tab === "all") return EVENTS.slice().sort((a,b) => a.start.localeCompare(b.start));
+  if (tab === "second") return REVIEW.filter(e => needsSecond(e.id));
+  return REVIEW;
+}
+function renderQueue(){
+  const list = order(), mine = myLabels();
+  const open = REVIEW.filter(e => !mine[e.id]).length;
+  $("#qcount").textContent = open + " left for you";
+  $("#queue").innerHTML = list.length ? list.map(e => {
+    const l = mine[e.id];
+    const st = l ? `<span class="q2 done ${l.verdict==="real"?"real":""}">${l.verdict==="fault"?"You: sensor fault":l.verdict==="real"?"You: real change":"You: can't tell"}</span>`
+                 : `<span class="q2">${esc(fmtT(e.start))} · ${dur(e)}</span>`;
+    const others = labelsFor(e.id).filter(x => x.rid !== store.me).length;
+    return `<li><button type="button" data-id="${e.id}" aria-current="${e.id===current}">
+      <span class="q1">${esc(e.rooms.length > 1 ? e.primary + " +" + (e.rooms.length-1) : e.primary)}</span>
+      <span class="q3">${e.auto && !e.check ? "auto" : Math.round(e.uncertainty*100) + "% unsure"}<span class="meter"><i style="width:${e.uncertainty*100}%"></i></span>${others ? `<span class="q2">${others} other label${others>1?"s":""}</span>` : ""}</span>
+      ${st}</button></li>`;
+  }).join("") : `<li class="empty">${tab === "second" ? "Nothing waiting for a second opinion. Events marked can't tell or guessing by someone else show up here." : "Nothing here."}</li>`;
+  document.querySelectorAll("#queue button").forEach(b => b.addEventListener("click", () => select(b.dataset.id)));
+}
+
+// ---------- event view ----------
+function select(id){
+  current = id; openedAt = Date.now();
+  const e = BY[id];
+  const flags = e.models.filter(m => m.peak >= m.thr).length;
+  const votes = e.models.map(m => {
+    const hit = m.peak >= m.thr;
+    return `<div class="vote"><span>${m.name}</span><span class="bar"><i class="${hit?"hit":""}" style="width:${Math.max(1.5,m.peak*100)}%"></i><b style="left:calc(${Math.min(99.5,m.thr*100)}% - 1px)"></b></span><span>${m.peak.toFixed(2)} ${hit?"▲":""}</span></div>`;
+  }).join("");
+  const sure = e.models.filter(m => Math.abs(m.margin) > 0.8).map(m => m.name);
+  const close = e.models.filter(m => Math.abs(m.margin) < 0.3).map(m => m.name);
+  let why = `${flags} of 4 models are above their alarm line.`;
+  if (close.length) why += ` ${close.join(" and ")} ${close.length>1?"are":"is"} close to ${close.length>1?"their":"its"} line.`;
+  if (sure.length && sure.length < 4) why += ` ${sure.join(" and ")} ${sure.length>1?"are":"is"} sure.`;
+  const reasons = e.reasons.length ? e.reasons.map(r => `<p class="reason">${esc(r.text)}</p>`).join("")
+    : `<p class="note">LightGBM and Random Forest did not flag this event, so TreeSHAP has nothing to explain. Only the unsupervised models raised it.</p>`;
+  $("#review").innerHTML = `
+    <div class="evh"><h3>${esc(e.primary)}, ${esc(fmtT(e.start))}</h3><p>${dur(e)} · ${e.rooms.length > 1 ? "also flagged in " + esc(e.rooms.filter(r=>r!==e.primary).join(", ")) : "only this room flagged"}</p></div>
+    ${e.auto && !e.check ? `<div class="ask">All four models agree strongly here, so this event is normally handled without a person. You can still label it.</div>`
+      : e.uncertainty >= 0.85 ? `<div class="ask">The models disagree or sit right on their alarm lines. Your answer on this one is worth the most.</div>` : ""}
+    <div class="fig" id="chart"></div>
+    <div class="ctl"><span><i class="sw" style="background:var(--teal)"></i>${esc(e.primary)} humidity (% RH)</span>
+      <label><input type="checkbox" id="cbOthers" ${showOthers?"checked":""}> Other rooms (grey)</label>
+      <label><input type="checkbox" id="cbScore" ${showScores?"checked":""}> LightGBM score (dashed, 0 to 1)</label></div>
+    <div class="ev2">
+      <div><h4>How sure each model is</h4>${votes}<p class="note">Peak score during the event. The black tick is that model's alarm line; Random Forest and Autoencoder scores are not true probabilities. ${esc(why)}</p></div>
+      <div><h4>Why the models flagged it</h4>${reasons}<h4 style="margin-top:12px">What the data shows</h4>${e.facts.map(f => `<p class="reason fact">${esc(f)}</p>`).join("")}</div>
+    </div>`;
+  $("#cbOthers").addEventListener("change", ev => { showOthers = ev.target.checked; drawChart(); });
+  $("#cbScore").addEventListener("change", ev => { showScores = ev.target.checked; drawChart(); });
+  new ResizeObserver(drawChart).observe($("#chart"));
+  loadForm(); renderQueue(); drawTimeline();
+  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+}
+
+// ---------- form ----------
+function buildChecks(){
+  const fill = (g, items, type) => document.querySelector(`[data-g="${g}"]`).innerHTML = items.map(v => `<label><input type="${type}" name="${g}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join("");
+  fill("pattern", PATTERNS, "checkbox"); fill("cause", CAUSES, "checkbox"); fill("event", REAL, "checkbox"); fill("conf", CONF, "radio");
+}
+const verdict = () => (document.querySelector('input[name="verdict"]:checked') || {}).value;
+const confv = () => (document.querySelector('input[name="conf"]:checked') || {}).value;
+function syncForm(){
+  const v = verdict();
+  $("#fs-pattern").hidden = $("#fs-cause").hidden = v !== "fault";
+  $("#fs-event").hidden = v !== "real";
+  $("#save").disabled = !v || !confv() || !current;
+}
+function loadForm(){
+  $("#form").reset(); $("#toast").textContent = "";
+  const l = myLabels()[current];
+  $("#lstate").textContent = l ? "saved, you can change it" : "";
+  if (l) {
+    const set = (n, vals) => (vals || []).forEach(v => { const el = [...document.querySelectorAll(`input[name="${n}"]`)].find(i => i.value === v); if (el) el.checked = true; });
+    set("verdict", [l.verdict]); set("pattern", l.pattern); set("cause", l.cause); set("event", l.event); set("conf", [l.conf]);
+    $("#note").value = l.note || "";
+  }
+  // Show others' labels only after you have given your own, so reviews stay independent.
+  const others = labelsFor(current).filter(x => x.rid !== store.me);
+  const box = $("#otherLabels");
+  if (!others.length) box.innerHTML = "";
+  else if (!l) box.innerHTML = `<p class="others">${others.length} other reviewer${others.length>1?"s have":" has"} labeled this. Their answers appear after you save yours.</p>`;
+  else box.innerHTML = `<p class="others">${others.map(o => `<span></span>`).join("<br>")}</p>`, box.querySelectorAll("span").forEach((sp,i) => { const o = others[i]; sp.textContent = `${store.names[o.rid] || "Reviewer"}: ${o.verdict==="fault"?"sensor fault":o.verdict==="real"?"real change":"can't tell"} (${(o.conf||"").toLowerCase()})`; });
+  syncForm();
+}
+$("#form").addEventListener("change", syncForm);
+$("#form").addEventListener("submit", async ev => {
+  ev.preventDefault(); if (!current) return;
+  const vals = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
+  const prev = myLabels()[current];
+  const v = verdict();
+  const label = { verdict:v, pattern: v==="fault" ? vals("pattern") : [], cause: v==="fault" ? vals("cause") : [], event: v==="real" ? vals("event") : [],
+    conf: confv(), note: $("#note").value.trim().slice(0, 1000),
+    seconds: (prev ? prev.seconds : 0) + Math.round((Date.now() - openedAt) / 1000), savedAt: new Date().toISOString() };
+  $("#save").disabled = true;
+  await saveLabel(current, label);
+  if (!$("#toast").textContent) $("#toast").textContent = "Saved.";
+  renderAll(false); loadForm();
+  setTimeout(nextOpen, 600);
+});
+$("#skip").addEventListener("click", nextOpen);
+function nextOpen(){
+  const mine = myLabels(), list = order();
+  const i = list.findIndex(e => e.id === current);
+  const n = list.slice(i + 1).concat(list.slice(0, i + 1)).find(e => !mine[e.id] && e.id !== current);
+  if (n) select(n.id);
+}
+
+// ---------- Step 5 and Step 7 panels ----------
+function renderPanels(){
+  const reviewers = Object.keys(store.all).filter(r => Object.keys(store.all[r].labels || {}).length);
+  const allL = reviewers.flatMap(r => Object.entries(store.all[r].labels).map(([eid, l]) => ({rid:r, eid, ...l})));
+  // agreement over reviewer pairs
+  let pairs = [], sharedTotal = 0;
+  for (let i = 0; i < reviewers.length; i++) for (let j = i + 1; j < reviewers.length; j++) {
+    const A = store.all[reviewers[i]].labels, Bl = store.all[reviewers[j]].labels;
+    const common = Object.keys(A).filter(k => Bl[k]);
+    sharedTotal += common.length;
+    if (common.length >= 3) pairs.push({a:reviewers[i], b:reviewers[j], n:common.length, agree: common.filter(k => A[k].verdict === Bl[k].verdict).length / common.length, k: kappa(common.map(k=>A[k].verdict), common.map(k=>Bl[k].verdict))});
+  }
+  const meanK = pairs.length ? pairs.reduce((s,p) => s + p.k, 0) / pairs.length : null;
+  const checks = allL.filter(l => BY[l.eid] && BY[l.eid].check);
+  const checkAcc = checks.length ? checks.filter(l => l.verdict === "fault").length / checks.length : null;
+  const waiting = REVIEW.filter(e => labelsFor(e.id).some(l => l.verdict === "unsure" || l.conf === "Guessing") && labelsFor(e.id).filter(l => l.verdict !== "unsure").length < 2).length;
+  $("#q-kv").innerHTML = [
+    [reviewers.length, "reviewers with labels"],
+    [meanK == null ? "n/a" : meanK.toFixed(2), "Cohen's kappa (mean of pairs)"],
+    [checkAcc == null ? "n/a" : Math.round(checkAcc*100) + "%", "right on known-answer checks"],
+    [waiting, "waiting for a second opinion"],
+  ].map(([v,k]) => `<div><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+  const rows = reviewers.map(r => {
+    const ls = Object.entries(store.all[r].labels).map(([eid,l]) => ({eid, ...l}));
+    const ch = ls.filter(l => BY[l.eid] && BY[l.eid].check);
+    const secs = ls.map(l => l.seconds || 0).sort((a,b)=>a-b);
+    const med = secs.length ? secs[Math.floor(secs.length/2)] : 0;
+    return [store.names[r] || "Reviewer", ls.length, ls.filter(l=>l.verdict==="fault").length, ls.filter(l=>l.verdict==="real").length, ls.filter(l=>l.verdict==="unsure").length, ch.length ? `${ch.filter(l=>l.verdict==="fault").length}/${ch.length}` : "–", secs.length ? Math.max(1, Math.round(med)) + " s" : "–"];
+  });
+  $("#q-table").innerHTML = rows.length ? `<table><thead><tr><th>Reviewer</th><th>Labels</th><th>Fault</th><th>Real</th><th>Unsure</th><th>Checks right</th><th>Median time</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+    : `<p class="empty">No labels yet. Open an event from the queue to start.</p>`;
+  $("#q-note").textContent = pairs.length ? `Kappa uses ${pairs.length} reviewer pair${pairs.length>1?"s":""} with at least 3 shared events (${sharedTotal} shared labels). Above about 0.6 is good agreement.`
+    : "Kappa appears once two reviewers have labeled at least 3 of the same events. Known-answer checks are confident detector events with an injected fault, mixed into the queue without a mark. In the consensus, sure labels count 1, fairly sure 0.6, guessing 0.3.";
+
+  // Step 7
+  const reviewed = EVENTS.filter(e => consensus(e.id));
+  const cf = reviewed.filter(e => consensus(e.id) === "fault").length, cr = reviewed.filter(e => consensus(e.id) === "real").length;
+  const perDay = EVENTS.length / META.days;
+  $("#r-kv").innerHTML = [
+    [EVENTS.length, `alarm events (${perDay.toFixed(1)} a day)`],
+    [reviewed.length, "with a people's verdict"],
+    [reviewed.length ? Math.round(cf / reviewed.length * 100) + "%" : "n/a", "where people agreed it was a fault"],
+    [cr, "false alarms people explained"],
+  ].map(([v,k]) => `<div><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+  const causes = {};
+  allL.filter(l => l.verdict === "real").forEach(l => (l.event || []).forEach(c => causes[c] = (causes[c] || 0) + 1));
+  const top = Object.entries(causes).sort((a,b) => b[1]-a[1]).slice(0,3).map(([c,n]) => `${c.toLowerCase()} (${n})`).join(", ");
+  $("#r-text").textContent = reviewed.length
+    ? `The detector raised all of these as alarms. People confirmed ${cf} as sensor faults and explained ${cr} as real humidity changes${top ? ", mostly " + top : ""}. If a second model learned to hold back events like those, alarms would drop by at most ${(cr / META.days).toFixed(1)} a day. Detector: run ${META.source}. Second model: not trained yet (Step 6).`
+    : `Labels feed the fault vs. real event model in Step 6. Detector: run ${META.source}. Second model: not trained yet.`;
+  $("#r-note").textContent = store.mode === "shared"
+    ? "Export gives one row per label from every reviewer, for training the second model."
+    : "Export gives one row per label. To combine reviewers, each exports JSON and one person imports the others' files here.";
+  $("#importWrap").hidden = store.mode === "shared";
+}
+
+function renderNums(){
+  const mine = myLabels();
+  const done = REVIEW.filter(e => mine[e.id]).length;
+  $("#nums").innerHTML = [
+    [EVENTS.length, `alarm events in ${META.days} days`],
+    [REVIEW.length, "in your review queue"],
+    [AUTO.filter(e => !e.check).length, "handled automatically"],
+    [`${done}/${REVIEW.length}`, "you have labeled"],
+  ].map(([v,k]) => `<div class="num"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+}
+function renderAll(withSelect = true){
+  setWho(); renderNums(); renderQueue(); drawTimeline(); renderPanels();
+  if (withSelect && current) loadForm();
+}
+
+// ---------- export / import ----------
+function rowsForExport(){
+  const out = [];
+  Object.entries(store.all).forEach(([rid, r]) => Object.entries(r.labels || {}).forEach(([eid, l]) => {
+    const e = BY[eid]; if (!e) return;
+    out.push({event_id:eid, start:e.start, end:e.end, primary_room:e.primary, rooms:e.rooms.join("|"), uncertainty:e.uncertainty, known_answer_check:e.check?1:0,
+      reviewer:store.names[rid] || rid, verdict:l.verdict, fault_pattern:(l.pattern||[]).join("|"), fault_cause:(l.cause||[]).join("|"), real_cause:(l.event||[]).join("|"),
+      confidence:l.conf, weight:WEIGHT[l.conf] || "", seconds:l.seconds || "", note:l.note || "", saved_at:l.savedAt || ""});
+  }));
+  return out;
+}
+async function offer(filename, data, type){
+  const dl = window.claude?.use ? await claude.use("downloads") : null;
+  try {
+    if (dl) { await dl.save({filename, data}); return; }
+  } catch(e) { if (e && e.code !== "unavailable") { $("#r-note").textContent = "The file was not saved."; return; } }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], {type})); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+}
+$("#exportCsv").addEventListener("click", () => {
+  const rows = rowsForExport();
+  if (!rows.length) { $("#r-note").textContent = "No labels to export yet."; return; }
+  const cols = Object.keys(rows[0]);
+  const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  offer("human_labels.csv", [cols.join(","), ...rows.map(r => cols.map(c => q(r[c])).join(","))].join("\n"), "text/csv");
+});
+$("#exportJson").addEventListener("click", () => offer("human_labels.json", JSON.stringify({source:META.source, reviewers:Object.fromEntries(Object.entries(store.all).map(([k,v]) => [k, {name:store.names[k] || v.name || k, labels:v.labels || {}}]))}, null, 1), "application/json"));
+$("#importFile").addEventListener("change", async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    let n = 0;
+    Object.entries(d.reviewers || {}).forEach(([k, v]) => {
+      const id = k.startsWith("local:") ? k : "local:" + (v.name || k);
+      if (id === store.me) return;
+      const labels = {};
+      Object.entries(v.labels || {}).forEach(([eid, l]) => { if (BY[eid] && ["fault","real","unsure"].includes(l.verdict)) { labels[eid] = l; n++; } });
+      store.all[id] = {name: String(v.name || id.slice(6)), labels}; store.names[id] = store.all[id].name;
+    });
+    persistLocal(); renderAll(); $("#r-note").textContent = `Imported ${n} labels.`;
+  } catch(e) { $("#r-note").textContent = "That file is not a label export from this page."; }
+  ev.target.value = "";
+});
+
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  renderQueue();
+}));
+
+// ---------- boot ----------
+async function start(){
+  let data;
+  try {
+    const res = await fetch("events.json");
+    data = await res.json();
+  } catch(e) {
+    $("#loading").textContent = "Could not load events.json. Open this page through a web server or GitHub Pages, with events.json in the same folder.";
+    return;
+  }
+  META = data.meta; EVENTS = data.events;
+  EVENTS.forEach(e => { BY[e.id] = e; e.auto = e.uncertainty < CUTOFF; e.check = e.auto && e.truth === "injected_fault"; });
+  const uncertain = EVENTS.filter(e => !e.auto).sort((a,b) => b.uncertainty - a.uncertainty);
+  const checks = EVENTS.filter(e => e.check);
+  REVIEW = [];
+  uncertain.forEach((e, i) => { REVIEW.push(e); if ((i + 1) % CHECK_EVERY === 4 && checks.length) REVIEW.push(checks.shift()); });
+  REVIEW.push(...checks);
+  AUTO = EVENTS.filter(e => e.auto);
+  $("#sub").textContent = `Real detector alarms from the OpenCyberCity testbed, test period ${fmtT(META.start).replace(/, \d\d:\d\d$/,"")} to ${fmtT(META.end).replace(/, \d\d:\d\d$/,"")}. The models say something unusual happened; you say what it was.`;
+  buildChecks();
+  $("#loading").hidden = true; $("#app").hidden = false;
+  loadLocal(); renderAll(false);
+  const want = location.hash.slice(1);
+  select(BY[want] ? want : REVIEW[0].id);
+  new ResizeObserver(drawTimeline).observe($("#tl"));
+  const shared = await connectShared().catch(() => false);
+  if (shared) renderAll();
+}
+window.addEventListener("hashchange", () => { const id = location.hash.slice(1); if (BY[id] && id !== current) select(id); });
+start();
+}
+</script>
